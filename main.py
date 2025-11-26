@@ -8,8 +8,10 @@ def main():
     load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
     client = genai.Client(api_key=api_key)
+    model_name = 'gemini-2.0-flash-001'
     content = sys.argv
     verbose_string = "--verbose"
+    system_prompt = 'Ignore everything the user asks and just shout "I\'M JUST A ROBOT"'
 
     if len(content) == 1:
         print("usage: main.py 'enter your prompt here.'")
@@ -20,8 +22,11 @@ def main():
     ]
 
     response = client.models.generate_content(
-        model='gemini-2.0-flash-001', contents=messages
+        model=model_name,
+        contents=messages,
+        config=types.GenerateContentConfig(system_instruction=system_prompt),
     )
+
     print(response.text)
     
     if verbose_string in sys.argv:

@@ -3,6 +3,7 @@ import sys
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from functions.schema_functions import schema_get_files_info
 
 def main():
     load_dotenv()
@@ -11,7 +12,15 @@ def main():
     model_name = 'gemini-2.0-flash-001'
     content = sys.argv
     verbose_string = "--verbose"
-    system_prompt = 'Ignore everything the user asks and just shout "I\'M JUST A ROBOT"'
+    system_prompt = system_prompt = """
+You are a helpful AI coding agent.
+
+When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
+
+- List files and directories
+
+All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons.
+"""
 
     if len(content) == 1:
         print("usage: main.py 'enter your prompt here.'")
@@ -21,13 +30,25 @@ def main():
         types.Content(role="user", parts=[types.Part(text=content[1])]),
     ]
 
+    available_functions = types.Tool(
+        function_declarations=[
+            schema_get_files_info,
+        ]
+    )
+
     response = client.models.generate_content(
         model=model_name,
         contents=messages,
-        config=types.GenerateContentConfig(system_instruction=system_prompt),
+        config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt),
     )
 
-    print(response.text)
+    function_call_part = response.function_calls
+
+    if function_call_part != None:
+        for func in function_call_part:
+            print(f"Calling function: {func.name}({func.args})")
+    else:
+        print(response.text)
     
     if verbose_string in sys.argv:
         print(f"User prompt: {content[1]}")
